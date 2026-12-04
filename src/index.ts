@@ -1,10 +1,19 @@
-import {
-  register,
-  MediaRecorder as ExtendableMediaRecorder,
-  IMediaRecorder,
-} from "extendable-media-recorder";
+import type { IMediaRecorder } from "extendable-media-recorder";
 import { ReactElement, useCallback, useEffect, useRef, useState } from "react";
-import { connect } from "extendable-media-recorder-wav-encoder";
+
+// extendable-media-recorder and its WAV encoder start Web Workers when they're
+// imported, which crashes server-side rendering ("Worker is not defined"), so
+// they're loaded lazily in the browser. The loaded module is kept here so that
+// startRecording can build the recorder in the same tick once it has loaded.
+let extendableMediaRecorder: typeof import("extendable-media-recorder") | null =
+    null;
+
+const loadExtendableMediaRecorder = async () => {
+  if (!extendableMediaRecorder) {
+    extendableMediaRecorder = await import("extendable-media-recorder");
+  }
+  return extendableMediaRecorder;
+};
 
 export type ReactMediaRecorderRenderProps = {
   error: string;
@@ -119,6 +128,8 @@ export function useReactMediaRecorder({
 
     const setup = async () => {
       try {
+        const { register } = await loadExtendableMediaRecorder();
+        const { connect } = await import("extendable-media-recorder-wav-encoder");
         await register(await connect());
       } catch (e) {
         //
@@ -252,6 +263,9 @@ export function useReactMediaRecorder({
       if (!mediaStream.current.active) {
         return;
       }
+      // Already loaded on mount, so this normally doesn't wait.
+      const { MediaRecorder: ExtendableMediaRecorder } =
+          extendableMediaRecorder || (await loadExtendableMediaRecorder());
       mediaRecorder.current = new ExtendableMediaRecorder(
           mediaStream.current,
           mediaRecorderOptions || undefined
