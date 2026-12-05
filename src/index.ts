@@ -1,10 +1,5 @@
-import {
-  register,
-  MediaRecorder as ExtendableMediaRecorder,
-  IMediaRecorder,
-} from "extendable-media-recorder";
+import type { IMediaRecorder } from "extendable-media-recorder";
 import { ReactElement, useCallback, useEffect, useRef, useState } from "react";
-import { connect } from "extendable-media-recorder-wav-encoder";
 
 export type ReactMediaRecorderRenderProps = {
   error: string;
@@ -119,6 +114,10 @@ export function useReactMediaRecorder({
 
     const setup = async () => {
       try {
+        // Loaded lazily: both packages start Web Workers on import, which
+        // crashes server-side rendering ("Worker is not defined").
+        const { register } = await import("extendable-media-recorder");
+        const { connect } = await import("extendable-media-recorder-wav-encoder");
         await register(await connect());
       } catch (e) {
         //
@@ -252,6 +251,9 @@ export function useReactMediaRecorder({
       if (!mediaStream.current.active) {
         return;
       }
+      const { MediaRecorder: ExtendableMediaRecorder } = await import(
+          "extendable-media-recorder"
+      );
       mediaRecorder.current = new ExtendableMediaRecorder(
           mediaStream.current,
           mediaRecorderOptions || undefined
