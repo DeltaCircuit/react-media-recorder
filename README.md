@@ -172,32 +172,32 @@ default: `undefined`
 
 #### error
 
-A string enum. Possible values:
+A string enum. It is an empty string (`""`) when there is no error, and it is reset when `startRecording` is called. Possible values:
 
-- `media_aborted`
-- `permission_denied`
-- `no_specified_media_found`
-- `media_in_use`
-- `invalid_media_constraints`
-- `no_constraints`
-- `recorder_error`
+- `media_aborted`: the media device could not be used, for a reason other than permission or a hardware fault (`AbortError` from `getUserMedia`).
+- `permission_denied`: the user or the browser denied access to the camera, microphone or screen (`NotAllowedError`).
+- `no_specified_media_found`: no device matches the requested media type (`NotFoundError`).
+- `media_in_use`: the device exists but cannot be read right now, for example because another application is using it (`NotReadableError`).
+- `invalid_media_constraints`: no device can satisfy the given `audio` / `video` constraints (`OverconstrainedError`).
+- `no_constraints`: the constraints are empty, or both `audio` and `video` are `false` (`TypeError`). It can also mean the page isn't served over HTTPS or from `localhost`: the browser then has no `navigator.mediaDevices`, so the call to it fails with a `TypeError`.
+- `recorder_error`: the `MediaRecorder` reported an error while recording.
+
+When one of these errors happens, `status` goes back to `idle`; the reason is only available in `error`. After a `recorder_error` the recorder stops as well, so `status` then moves on to `stopped`, `mediaBlobUrl` is set and `onStop` is called. That recording can be cut short or empty, and `error` stays `recorder_error`.
+
+Any other error from `getUserMedia` or `getDisplayMedia` (for example `SecurityError` or `InvalidStateError`) also sends `status` back to `idle`, but leaves `error` as `undefined`, so a check like `if (error)` won't catch it.
 
 #### status
 
 A string `enum`. Possible values:
 
-- `media_aborted`
-- `permission_denied`
-- `no_specified_media_found`
-- `media_in_use`
-- `invalid_media_constraints`
-- `no_constraints`
-- `recorder_error`
-- `idle`
-- `acquiring_media`
-- `recording`
-- `stopping`
-- `stopped`
+- `idle`: nothing is being recorded. This is the initial state, and the state after media access was granted, after an error (check `error`; after a `recorder_error` it moves on to `stopped`), and after `clearBlobUrl` is called.
+- `acquiring_media`: the hook is getting the media stream from `getUserMedia` / `getDisplayMedia`. If the browser needs to ask the user for permission to use the camera, microphone or screen, it asks during this step.
+- `recording`: recording is in progress.
+- `paused`: recording is paused by `pauseRecording`.
+- `stopping`: `stopRecording` was called and the recorder is finishing.
+- `stopped`: the recording is finished and `mediaBlobUrl` is set to its URL. On React 17 and older (or with `ReactDOM.render`), `status` can be `stopped` for one render before `mediaBlobUrl` changes, so use `onStop` if you need the URL at that moment.
+
+The `StatusMessages` TypeScript type also contains the error values listed under `error` and `delayed_start`, but `status` is never set to them.
 
 #### startRecording
 
