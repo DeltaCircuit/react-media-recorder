@@ -172,32 +172,30 @@ default: `undefined`
 
 #### error
 
-A string enum. Possible values:
+A string enum. It is an empty string (`""`) when there is no error, and it is reset when `startRecording` is called. Possible values:
 
-- `media_aborted`
-- `permission_denied`
-- `no_specified_media_found`
-- `media_in_use`
-- `invalid_media_constraints`
-- `no_constraints`
-- `recorder_error`
+- `media_aborted`: the media device could not be used, for a reason other than permission or a hardware fault (`AbortError` from `getUserMedia`).
+- `permission_denied`: the user or the browser denied access to the camera, microphone or screen (`NotAllowedError`).
+- `no_specified_media_found`: no device matches the requested media type (`NotFoundError`).
+- `media_in_use`: the device exists but cannot be read right now, for example because another application is using it (`NotReadableError`).
+- `invalid_media_constraints`: no device can satisfy the given `audio` / `video` constraints (`OverconstrainedError`).
+- `no_constraints`: the constraints are empty, or both `audio` and `video` are `false` (`TypeError`).
+- `recorder_error`: the `MediaRecorder` reported an error while recording.
+
+When one of these errors happens, `status` goes back to `idle`; the reason is only available in `error`.
 
 #### status
 
 A string `enum`. Possible values:
 
-- `media_aborted`
-- `permission_denied`
-- `no_specified_media_found`
-- `media_in_use`
-- `invalid_media_constraints`
-- `no_constraints`
-- `recorder_error`
-- `idle`
-- `acquiring_media`
-- `recording`
-- `stopping`
-- `stopped`
+- `idle`: nothing is being recorded. This is the initial state, the state after media access was granted or failed (check `error`), and the state after `clearBlobUrl` is called.
+- `acquiring_media`: the browser is asking the user for permission to use the camera, microphone or screen.
+- `recording`: recording is in progress.
+- `paused`: recording is paused by `pauseRecording`.
+- `stopping`: `stopRecording` was called and the recorder is finishing.
+- `stopped`: the recording is finished and `mediaBlobUrl` is available.
+
+The `StatusMessages` TypeScript type also contains the error values listed under `error` and `delayed_start`, but `status` is never set to them.
 
 #### startRecording
 
