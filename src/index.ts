@@ -207,7 +207,11 @@ export function useReactMediaRecorder({
     }
 
     if (mediaRecorderOptions && mediaRecorderOptions.mimeType) {
-      if (!MediaRecorder.isTypeSupported(mediaRecorderOptions.mimeType)) {
+      // audio/wav is recorded by the WAV encoder registered above, not natively
+      if (
+          mediaRecorderOptions.mimeType !== "audio/wav" &&
+          !MediaRecorder.isTypeSupported(mediaRecorderOptions.mimeType)
+      ) {
         console.error(
             `The specified MIME type you supplied for MediaRecorder doesn't support this browser`
         );
