@@ -149,9 +149,13 @@ export function useReactMediaRecorder({
           stopRecording();
         });
         if (audio) {
-          const audioStream = await window.navigator.mediaDevices.getUserMedia({
-            audio,
-          });
+          let audioStream: MediaStream;
+          try {
+            audioStream = await window.navigator.mediaDevices.getUserMedia({ audio });
+          } catch (error) {
+            stream.getTracks().forEach((track) => track.stop());
+            throw error;
+          }
 
           audioStream
               .getAudioTracks()
