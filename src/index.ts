@@ -280,7 +280,7 @@ export function useReactMediaRecorder({
     const [chunk] = mediaChunks.current;
     const blobProperty: BlobPropertyBag = Object.assign(
         { type: chunk.type },
-        blobPropertyBag || (video ? { type: "video/mp4" } : { type: "audio/wav" })
+        blobPropertyBag
     );
     const blob = new Blob(mediaChunks.current, blobProperty);
     const url = URL.createObjectURL(blob);

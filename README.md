@@ -79,26 +79,11 @@ default: `true`
 [From MDN](https://developer.mozilla.org/en-US/docs/Web/API/Blob/Blob):
 An optional `BlobPropertyBag` dictionary which may specify the following two attributes (for the `mediaBlob`):
 
-- `type`, that represents the MIME type of the content of the array that will be put in the blob.
+- `type`, that represents the MIME type of the content of the array that will be put in the blob. Note that setting `blobPropertyBag.type` only changes the label on the resulting blob, not the encoding; use `mediaRecorderOptions.mimeType` to choose the encoding.
 - `endings`, with a default value of "transparent", that specifies how strings containing the line ending character \n are to be written out. It is one of the two values: "native", meaning that line ending characters are changed to match host OS filesystem convention, or "transparent", meaning that endings are stored in the blob without change
 
 type: `object`
-default:
-if `video` is enabled,
-
-```
-{
-   type: "video/mp4"
-}
-```
-
-if there's only `audio` is enabled,
-
-```
-{
-  type: "audio/wav"
-}
-```
+default: the type the browser recorded (the MIME type of the recorded chunks)
 
 #### customMediaStream
 
