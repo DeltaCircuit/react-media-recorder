@@ -111,6 +111,13 @@ An optional options object that will be passed to `MediaRecorder`. Please note t
 type: `object`
 default: `{}`
 
+#### onError
+
+A `function` that would get invoked once when an error occurs. It'll provide the same value as the [`error`](#error) render prop (for example `permission_denied`) as its param.
+
+type: `function(error: string)`
+default: `() => null`
+
 #### onStart
 
 A `function` that would get invoked when the MediaRecorder starts.
