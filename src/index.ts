@@ -30,6 +30,7 @@ export type ReactMediaRecorderHookProps = {
   preferCurrentTab?: PreferCurrentTab,
   onStop?: (blobUrl: string, blob: Blob) => void;
   onStart?: () => void;
+  onError?: (error: RecorderErrors) => void;
   blobPropertyBag?: BlobPropertyBag;
   mediaRecorderOptions?: MediaRecorderOptions | undefined;
   customMediaStream?: MediaStream | null;
@@ -93,6 +94,7 @@ export function useReactMediaRecorder({
   preferCurrentTab = false,
   onStop = () => null,
   onStart = () => null,
+  onError = () => null,
   blobPropertyBag,
   screen = false,
   mediaRecorderOptions = undefined,
@@ -110,6 +112,11 @@ export function useReactMediaRecorder({
   );
   const [error, setError] = useState<keyof typeof RecorderErrors>("NONE");
   const [init, setInit] = useState(false);
+  const onErrorRef = useRef(onError);
+
+  useEffect(() => {
+    onErrorRef.current = onError;
+  }, [onError]);
 
   useEffect(() => {
     // avoid re-registering the encoder
@@ -167,6 +174,7 @@ export function useReactMediaRecorder({
       setStatus("idle");
     } catch (error: any) {
       setError(error.name);
+      onErrorRef.current(RecorderErrors[error.name as keyof typeof RecorderErrors]);
       setStatus("idle");
     }
   }, [audio, video, screen]);
@@ -261,6 +269,7 @@ export function useReactMediaRecorder({
       mediaRecorder.current.onstart = onRecordingStart;
       mediaRecorder.current.onerror = () => {
         setError("NO_RECORDER");
+        onErrorRef.current(RecorderErrors.NO_RECORDER);
         setStatus("idle");
       };
       mediaRecorder.current.start();
