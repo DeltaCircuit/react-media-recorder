@@ -103,6 +103,11 @@ export function useReactMediaRecorder({
   const mediaRecorder = useRef<IMediaRecorder | null >(null);
   const mediaChunks = useRef<Blob[]>([]);
   const mediaStream = useRef<MediaStream | null>(null);
+  const previewStreams = useRef<{
+    source: MediaStream;
+    video: MediaStream;
+    audio: MediaStream;
+  } | null>(null);
   const [status, setStatus] = useState<StatusMessages>("idle");
   const [isAudioMuted, setIsAudioMuted] = useState<boolean>(false);
   const [mediaBlobUrl, setMediaBlobUrl] = useState<string | undefined>(
@@ -325,6 +330,23 @@ export function useReactMediaRecorder({
     }
   };
 
+  let previewStream: MediaStream | null = null;
+  let previewAudioStream: MediaStream | null = null;
+  if (mediaStream.current) {
+    if (
+      !previewStreams.current ||
+      previewStreams.current.source !== mediaStream.current
+    ) {
+      previewStreams.current = {
+        source: mediaStream.current,
+        video: new MediaStream(mediaStream.current.getVideoTracks()),
+        audio: new MediaStream(mediaStream.current.getAudioTracks()),
+      };
+    }
+    previewStream = previewStreams.current.video;
+    previewAudioStream = previewStreams.current.audio;
+  }
+
   return {
     error: RecorderErrors[error],
     muteAudio: () => muteAudio(true),
@@ -336,12 +358,8 @@ export function useReactMediaRecorder({
     mediaBlobUrl,
     status,
     isAudioMuted,
-    previewStream: mediaStream.current
-        ? new MediaStream(mediaStream.current.getVideoTracks())
-        : null,
-    previewAudioStream: mediaStream.current
-        ? new MediaStream(mediaStream.current.getAudioTracks())
-        : null,
+    previewStream,
+    previewAudioStream,
     clearBlobUrl: () => {
       if (mediaBlobUrl) {
         URL.revokeObjectURL(mediaBlobUrl);
