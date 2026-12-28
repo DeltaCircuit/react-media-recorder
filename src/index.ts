@@ -112,6 +112,8 @@ export function useReactMediaRecorder({
   const mediaRecorder = useRef<IMediaRecorder | null >(null);
   const mediaChunks = useRef<Blob[]>([]);
   const mediaStream = useRef<MediaStream | null>(null);
+  // Pause, resume and stop calls made while startRecording waits for the import
+  const pendingControls = useRef<(() => void)[] | null>(null);
   const [status, setStatus] = useState<StatusMessages>("idle");
   const [isAudioMuted, setIsAudioMuted] = useState<boolean>(false);
   const [mediaBlobUrl, setMediaBlobUrl] = useState<string | undefined>(
@@ -264,8 +266,17 @@ export function useReactMediaRecorder({
         return;
       }
       // Already loaded on mount, so this normally doesn't wait.
+      let controls: (() => void)[] = [];
+      if (!extendableMediaRecorder) {
+        controls = pendingControls.current = pendingControls.current || [];
+        try {
+          await loadExtendableMediaRecorder();
+        } finally {
+          pendingControls.current = null;
+        }
+      }
       const { MediaRecorder: ExtendableMediaRecorder } =
-          extendableMediaRecorder || (await loadExtendableMediaRecorder());
+          extendableMediaRecorder!;
       mediaRecorder.current = new ExtendableMediaRecorder(
           mediaStream.current,
           mediaRecorderOptions || undefined
@@ -279,6 +290,7 @@ export function useReactMediaRecorder({
       };
       mediaRecorder.current.start();
       setStatus("recording");
+      controls.splice(0).forEach((control) => control());
     }
   };
 
@@ -313,12 +325,20 @@ export function useReactMediaRecorder({
   };
 
   const pauseRecording = () => {
+    if (pendingControls.current) {
+      pendingControls.current.push(pauseRecording);
+      return;
+    }
     if (mediaRecorder.current && mediaRecorder.current.state === "recording") {
       setStatus("paused");
       mediaRecorder.current.pause();
     }
   };
   const resumeRecording = () => {
+    if (pendingControls.current) {
+      pendingControls.current.push(resumeRecording);
+      return;
+    }
     if (mediaRecorder.current && mediaRecorder.current.state === "paused") {
       setStatus("recording");
       mediaRecorder.current.resume();
@@ -326,6 +346,10 @@ export function useReactMediaRecorder({
   };
 
   const stopRecording = () => {
+    if (pendingControls.current) {
+      pendingControls.current.push(stopRecording);
+      return;
+    }
     if (mediaRecorder.current) {
       if (mediaRecorder.current.state !== "inactive") {
         setStatus("stopping");
