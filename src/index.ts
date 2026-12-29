@@ -6,6 +6,19 @@ import {
 import { ReactElement, useCallback, useEffect, useRef, useState } from "react";
 import { connect } from "extendable-media-recorder-wav-encoder";
 
+// Registration belongs to the recorder module, so concurrent hooks can share it.
+let wavRegistration: Promise<void> | undefined;
+
+function prepareWavEncoder() {
+  if (!wavRegistration) {
+    wavRegistration = connect().then(register).catch(() => {
+      // Allow another attempt on the next start. Other formats can still record.
+      wavRegistration = undefined;
+    });
+  }
+  return wavRegistration;
+}
+
 export type ReactMediaRecorderRenderProps = {
   error: string;
   muteAudio: () => void;
@@ -109,24 +122,13 @@ export function useReactMediaRecorder({
       undefined
   );
   const [error, setError] = useState<keyof typeof RecorderErrors>("NONE");
-  const [init, setInit] = useState(false);
+  const startRequest = useRef(0);
 
   useEffect(() => {
-    // avoid re-registering the encoder
-    if (init) {
-      return;
-    }
-
-    const setup = async () => {
-      try {
-        await register(await connect());
-      } catch (e) {
-        //
-      }
+    prepareWavEncoder();
+    return () => {
+      startRequest.current++;
     };
-
-    setup();
-    setInit(true);
   }, []);
 
   const getMediaStream = useCallback(async () => {
@@ -237,6 +239,21 @@ export function useReactMediaRecorder({
 
   const startRecording = async () => {
     setError("NONE");
+    const request = ++startRequest.current;
+    if (
+      mediaRecorderOptions?.mimeType === "audio/wav" &&
+      !ExtendableMediaRecorder.isTypeSupported("audio/wav")
+    ) {
+      await prepareWavEncoder();
+      // A stop, unmount or newer start can supersede this request while we wait.
+      if (request !== startRequest.current) {
+        return;
+      }
+      if (!ExtendableMediaRecorder.isTypeSupported("audio/wav")) {
+        setError("NO_RECORDER");
+        return;
+      }
+    }
     if (!mediaStream.current) {
       await getMediaStream();
     }
@@ -312,6 +329,7 @@ export function useReactMediaRecorder({
   };
 
   const stopRecording = () => {
+    startRequest.current++;
     if (mediaRecorder.current) {
       if (mediaRecorder.current.state !== "inactive") {
         setStatus("stopping");
