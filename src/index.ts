@@ -112,7 +112,7 @@ export function useReactMediaRecorder({
   const mediaRecorder = useRef<IMediaRecorder | null >(null);
   const mediaChunks = useRef<Blob[]>([]);
   const mediaStream = useRef<MediaStream | null>(null);
-  // Pause, resume and stop calls made while startRecording waits for the import
+  // Calls made while startRecording waits for the import, to run once it started
   const pendingControls = useRef<(() => void)[] | null>(null);
   const [status, setStatus] = useState<StatusMessages>("idle");
   const [isAudioMuted, setIsAudioMuted] = useState<boolean>(false);
@@ -265,10 +265,19 @@ export function useReactMediaRecorder({
       if (!mediaStream.current.active) {
         return;
       }
+      if (pendingControls.current) {
+        // Another call is already starting: only start again if it was stopped
+        pendingControls.current.push(() => {
+          if (mediaRecorder.current?.state === "inactive") {
+            startRecording();
+          }
+        });
+        return;
+      }
       // Already loaded on mount, so this normally doesn't wait.
       let controls: (() => void)[] = [];
       if (!extendableMediaRecorder) {
-        controls = pendingControls.current = pendingControls.current || [];
+        controls = pendingControls.current = [];
         try {
           await loadExtendableMediaRecorder();
         } finally {
@@ -290,7 +299,7 @@ export function useReactMediaRecorder({
       };
       mediaRecorder.current.start();
       setStatus("recording");
-      controls.splice(0).forEach((control) => control());
+      controls.forEach((control) => control());
     }
   };
 
