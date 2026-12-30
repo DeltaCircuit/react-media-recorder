@@ -86,6 +86,12 @@ export enum RecorderErrors {
   NO_RECORDER = "recorder_error",
 }
 
+function setAudioTracksMuted(stream: MediaStream, muted: boolean) {
+  stream.getAudioTracks().forEach((track) => {
+    track.enabled = !muted;
+  });
+}
+
 export function useReactMediaRecorder({
   audio = true,
   video = false,
@@ -104,6 +110,7 @@ export function useReactMediaRecorder({
   const mediaChunks = useRef<Blob[]>([]);
   const mediaStream = useRef<MediaStream | null>(null);
   const [status, setStatus] = useState<StatusMessages>("idle");
+  const muteRequested = useRef(false);
   const [isAudioMuted, setIsAudioMuted] = useState<boolean>(false);
   const [mediaBlobUrl, setMediaBlobUrl] = useState<string | undefined>(
       undefined
@@ -252,6 +259,10 @@ export function useReactMediaRecorder({
       if (!mediaStream.current.active) {
         return;
       }
+      // onStart runs after capture begins. Apply a pending mute before starting.
+      if (muteRequested.current) {
+        setAudioTracksMuted(mediaStream.current, true);
+      }
       mediaRecorder.current = new ExtendableMediaRecorder(
           mediaStream.current,
           mediaRecorderOptions || undefined
@@ -290,11 +301,10 @@ export function useReactMediaRecorder({
   };
 
   const muteAudio = (mute: boolean) => {
+    muteRequested.current = mute;
     setIsAudioMuted(mute);
     if (mediaStream.current) {
-      mediaStream.current
-          .getAudioTracks()
-          .forEach((audioTrack) => (audioTrack.enabled = !mute));
+      setAudioTracksMuted(mediaStream.current, mute);
     }
   };
 

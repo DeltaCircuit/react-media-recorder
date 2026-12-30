@@ -217,9 +217,11 @@ A `function`, which stops recording when invoked.
 
 #### muteAudio
 
-A `function`, which mutes the audio tracks when invoked.
+A `function` that mutes the audio tracks. To record without sound from the
+first frame, call `muteAudio()` before `startRecording()`. The mute stays in
+effect for subsequent recordings until you call `unMuteAudio()`.
 
-#### unmuteAudio
+#### unMuteAudio
 
 A `function` which unmutes the audio tracks when invoked.
 
