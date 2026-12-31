@@ -1,10 +1,19 @@
-import {
-  register,
-  MediaRecorder as ExtendableMediaRecorder,
-  IMediaRecorder,
-} from "extendable-media-recorder";
+import type { IMediaRecorder } from "extendable-media-recorder";
 import { ReactElement, useCallback, useEffect, useRef, useState } from "react";
-import { connect } from "extendable-media-recorder-wav-encoder";
+
+// extendable-media-recorder and its WAV encoder start Web Workers when they're
+// imported, which crashes server-side rendering ("Worker is not defined"), so
+// they're loaded lazily in the browser. The loaded module is kept here so that
+// startRecording can build the recorder in the same tick once it has loaded.
+let extendableMediaRecorder: typeof import("extendable-media-recorder") | null =
+    null;
+
+const loadExtendableMediaRecorder = async () => {
+  if (!extendableMediaRecorder) {
+    extendableMediaRecorder = await import("extendable-media-recorder");
+  }
+  return extendableMediaRecorder;
+};
 
 export type ReactMediaRecorderRenderProps = {
   error: string;
@@ -103,6 +112,8 @@ export function useReactMediaRecorder({
   const mediaRecorder = useRef<IMediaRecorder | null >(null);
   const mediaChunks = useRef<Blob[]>([]);
   const mediaStream = useRef<MediaStream | null>(null);
+  // Calls made while startRecording waits for the import, to run once it started
+  const pendingControls = useRef<(() => void)[] | null>(null);
   const [status, setStatus] = useState<StatusMessages>("idle");
   const [isAudioMuted, setIsAudioMuted] = useState<boolean>(false);
   const [mediaBlobUrl, setMediaBlobUrl] = useState<string | undefined>(
@@ -119,6 +130,8 @@ export function useReactMediaRecorder({
 
     const setup = async () => {
       try {
+        const { register } = await loadExtendableMediaRecorder();
+        const { connect } = await import("extendable-media-recorder-wav-encoder");
         await register(await connect());
       } catch (e) {
         //
@@ -252,6 +265,27 @@ export function useReactMediaRecorder({
       if (!mediaStream.current.active) {
         return;
       }
+      if (pendingControls.current) {
+        // Another call is already starting: only start again if it was stopped
+        pendingControls.current.push(() => {
+          if (mediaRecorder.current?.state === "inactive") {
+            startRecording();
+          }
+        });
+        return;
+      }
+      // Already loaded on mount, so this normally doesn't wait.
+      let controls: (() => void)[] = [];
+      if (!extendableMediaRecorder) {
+        controls = pendingControls.current = [];
+        try {
+          await loadExtendableMediaRecorder();
+        } finally {
+          pendingControls.current = null;
+        }
+      }
+      const { MediaRecorder: ExtendableMediaRecorder } =
+          extendableMediaRecorder!;
       mediaRecorder.current = new ExtendableMediaRecorder(
           mediaStream.current,
           mediaRecorderOptions || undefined
@@ -265,6 +299,7 @@ export function useReactMediaRecorder({
       };
       mediaRecorder.current.start();
       setStatus("recording");
+      controls.forEach((control) => control());
     }
   };
 
@@ -299,12 +334,20 @@ export function useReactMediaRecorder({
   };
 
   const pauseRecording = () => {
+    if (pendingControls.current) {
+      pendingControls.current.push(pauseRecording);
+      return;
+    }
     if (mediaRecorder.current && mediaRecorder.current.state === "recording") {
       setStatus("paused");
       mediaRecorder.current.pause();
     }
   };
   const resumeRecording = () => {
+    if (pendingControls.current) {
+      pendingControls.current.push(resumeRecording);
+      return;
+    }
     if (mediaRecorder.current && mediaRecorder.current.state === "paused") {
       setStatus("recording");
       mediaRecorder.current.resume();
@@ -312,6 +355,10 @@ export function useReactMediaRecorder({
   };
 
   const stopRecording = () => {
+    if (pendingControls.current) {
+      pendingControls.current.push(stopRecording);
+      return;
+    }
     if (mediaRecorder.current) {
       if (mediaRecorder.current.state !== "inactive") {
         setStatus("stopping");
