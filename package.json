@@ -5,7 +5,8 @@
   "main": "index.js",
   "scripts": {
     "build": "tsc && jsmin -o ./lib/index.js ./lib/index.js",
-    "prepare": "npm run build"
+    "prepare": "npm run build",
+    "test": "npm run build && node --test test/first-mount.test.mjs"
   },
   "files": [
     "lib"
@@ -35,7 +36,11 @@
   "homepage": "https://github.com/giridharangm/react-media-recorder#readme",
   "devDependencies": {
     "@types/react": "^16.9.11",
+    "esbuild": "^0.28.2",
     "jsmin": "^1.0.1",
+    "playwright-core": "^1.66.1",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
     "typescript": "^4.4.3"
   },
   "types": "./lib/index.d.ts",
