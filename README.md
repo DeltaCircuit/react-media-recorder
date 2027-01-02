@@ -272,6 +272,8 @@ const App = () => (
 
 This example measures the peak audio level without playing the microphone through the speakers. Start recording, then click **Show level** to create the [AudioContext](https://developer.mozilla.org/en-US/docs/Web/API/AudioContext) in a user gesture. The [AnalyserNode](https://developer.mozilla.org/en-US/docs/Web/API/AnalyserNode) reads samples from the live track. See [Web Audio visualizations](https://developer.mozilla.org/en-US/docs/Web/API/Web_Audio_API/Visualizations_with_Web_Audio_API) for more examples.
 
+Click **Stop** before leaving the page so the recorder can release the microphone. This meter-only example discards the recording. If you need playback, keep the URL until you are done using it.
+
 ```tsx
 import React, { useEffect, useRef, useState } from "react";
 import { ReactMediaRecorder } from "react-media-recorder";
@@ -315,6 +317,7 @@ function AudioMeter({ stream }: { stream: MediaStream }) {
 const Recorder = () => (
   <ReactMediaRecorder
     audio
+    onStop={(url) => URL.revokeObjectURL(url)}
     render={({ startRecording, stopRecording, status, previewAudioStream }) => (
       <>
         <button type="button" onClick={startRecording} disabled={status !== "idle" && status !== "stopped"}>
