@@ -268,7 +268,69 @@ const App = () => (
 
 #### previewAudioStream
 
-If you want access to the live audio stream for use in sound visualisations, you can use this _stream_ as your audio source and extract data from it using the [AudioContext](https://developer.mozilla.org/en-US/docs/Web/API/AudioContext) and [AnalyzerNode](https://developer.mozilla.org/en-US/docs/Web/API/AnalyserNode) features of the Web Audio API. Some javascript examples of how to do this can be found [here](https://developer.mozilla.org/en-US/docs/Web/API/Web_Audio_API/Visualizations_with_Web_Audio_API).
+`previewAudioStream` is a live `MediaStream`. Use `getAudioTracks()` to inspect it. The stream is `null` before media is acquired, and a video-only stream has no audio tracks. For the finished recording, use `mediaBlobUrl` or the blob passed to `onStop`.
+
+This example measures the peak audio level without playing the microphone through the speakers. Start recording, then click **Show level** to create the [AudioContext](https://developer.mozilla.org/en-US/docs/Web/API/AudioContext) in a user gesture. The [AnalyserNode](https://developer.mozilla.org/en-US/docs/Web/API/AnalyserNode) reads samples from the live track. See [Web Audio visualizations](https://developer.mozilla.org/en-US/docs/Web/API/Web_Audio_API/Visualizations_with_Web_Audio_API) for more examples.
+
+```tsx
+import React, { useEffect, useRef, useState } from "react";
+import { ReactMediaRecorder } from "react-media-recorder";
+
+function AudioMeter({ stream }: { stream: MediaStream }) {
+  const [context, setContext] = useState<AudioContext | null>(null);
+  const meter = useRef<HTMLMeterElement>(null);
+  const [track] = stream.getAudioTracks();
+
+  useEffect(() => {
+    return () => { void context?.close(); };
+  }, [context]);
+
+  useEffect(() => {
+    if (!context || !track || track.readyState !== "live") return;
+
+    const source = context.createMediaStreamSource(new MediaStream([track]));
+    const analyser = context.createAnalyser();
+    source.connect(analyser);
+    const samples = new Float32Array(analyser.fftSize);
+    const timer = setInterval(() => {
+      analyser.getFloatTimeDomainData(samples);
+      const peak = samples.reduce((max, sample) => Math.max(max, Math.abs(sample)), 0);
+      if (meter.current) meter.current.value = peak;
+    }, 100);
+
+    return () => {
+      clearInterval(timer);
+      source.disconnect();
+    };
+  }, [context, track]);
+
+  if (!track || track.readyState !== "live") return null;
+  return context ? (
+    <meter ref={meter} aria-label="Peak audio level" min={0} max={1} />
+  ) : (
+    <button type="button" onClick={() => setContext(new AudioContext())}>Show level</button>
+  );
+}
+
+const Recorder = () => (
+  <ReactMediaRecorder
+    audio
+    render={({ startRecording, stopRecording, status, previewAudioStream }) => (
+      <>
+        <button type="button" onClick={startRecording} disabled={status !== "idle" && status !== "stopped"}>
+          Start
+        </button>
+        <button type="button" onClick={stopRecording} disabled={status !== "recording"}>
+          Stop
+        </button>
+        {status === "recording" && previewAudioStream && (
+          <AudioMeter stream={previewAudioStream} />
+        )}
+      </>
+    )}
+  />
+);
+```
 
 ## Contributing
 
